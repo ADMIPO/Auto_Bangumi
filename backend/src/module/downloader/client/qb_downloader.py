@@ -215,6 +215,79 @@ class QbDownloader:
             data={"hashes": hashes},
         )
 
+    # ---- 以下为磁链解析任务流（定制功能）所需封装 ----
+
+    async def add_magnet_paused(self, magnet_url: str, category: str) -> bool:
+        """以暂停状态添加磁链（用于先取元数据再决定下载内容）。
+
+        qB 5.x 将 paused 参数更名为 stopped，两者都带上以兼容。
+        """
+        resp = await self._client.post(
+            self._url("torrents/add"),
+            data={
+                "urls": magnet_url,
+                "category": category,
+                "paused": "true",
+                "stopped": "true",
+                "autoTMM": "false",
+                "contentLayout": "NoSubfolder",
+            },
+        )
+        return resp.status_code == 204 or resp.text == "Ok."
+
+    async def torrents_start(self, hashes: str):
+        """恢复下载。qB 5.x 为 torrents/start，旧版为 torrents/resume。"""
+        resp = await self._client.post(
+            self._url("torrents/start"),
+            data={"hashes": hashes},
+        )
+        if resp.status_code == 404:
+            await self.torrents_resume(hashes)
+
+    async def torrents_info_by_hash(self, torrent_hash: str) -> dict | None:
+        resp = await self._client.get(
+            self._url("torrents/info"), params={"hashes": torrent_hash}
+        )
+        infos = resp.json()
+        return infos[0] if infos else None
+
+    async def torrents_set_location(self, hashes: str, location: str):
+        await self._client.post(
+            self._url("torrents/setLocation"),
+            data={"hashes": hashes, "location": location},
+        )
+
+    async def torrents_set_category(self, hashes: str, category: str):
+        await self._client.post(
+            self._url("torrents/setCategory"),
+            data={"hashes": hashes, "category": category},
+        )
+
+    async def torrents_add_tags(self, hashes: str, tags: str):
+        await self._client.post(
+            self._url("torrents/addTags"),
+            data={"hashes": hashes, "tags": tags},
+        )
+
+    async def torrents_remove_tags(self, hashes: str, tags: str):
+        await self._client.post(
+            self._url("torrents/removeTags"),
+            data={"hashes": hashes, "tags": tags},
+        )
+
+    async def torrents_file_prio(
+        self, torrent_hash: str, file_ids: list[int], priority: int
+    ):
+        """设置文件下载优先级；priority=0 表示不下载该文件。"""
+        await self._client.post(
+            self._url("torrents/filePrio"),
+            data={
+                "hash": torrent_hash,
+                "id": "|".join(str(i) for i in file_ids),
+                "priority": str(priority),
+            },
+        )
+
     async def torrents_rename_file(
         self, torrent_hash, old_path, new_path, verify: bool = True
     ) -> bool:

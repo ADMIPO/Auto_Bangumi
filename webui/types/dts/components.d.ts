@@ -24,6 +24,7 @@ declare module '@vue/runtime-core' {
     AbFoldPanel: typeof import('./../../src/components/ab-fold-panel.vue')['default']
     AbImage: typeof import('./../../src/components/ab-image.vue')['default']
     AbLabel: typeof import('./../../src/components/ab-label.vue')['default']
+    AbMagnetJobs: typeof import('./../../src/components/ab-magnet-jobs.vue')['default']
     AbMobileNav: typeof import('./../../src/components/layout/ab-mobile-nav.vue')['default']
     AbOffsetMismatchDialog: typeof import('./../../src/components/basic/ab-offset-mismatch-dialog.vue')['default']
     AbPageTitle: typeof import('./../../src/components/basic/ab-page-title.vue')['default']

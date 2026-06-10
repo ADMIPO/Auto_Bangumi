@@ -467,5 +467,30 @@
     },
     "shutdown": "关闭",
     "start": "启动"
+  },
+  "magnet": {
+    "mode_rss": "RSS 订阅",
+    "mode_magnet": "磁力链接",
+    "input_label": "磁力链接",
+    "input_placeholder": "magnet:?xt=urn:btih:…",
+    "submit": "提交解析",
+    "parsing": "解析中",
+    "parse_failed": "解析失败",
+    "dialog_title": "磁链下载设置",
+    "episodes": "包含集数",
+    "spans_seasons_hint": "该合集集数超出本季范围，可能跨季，将按当前季处理",
+    "conflict_existing": "现有条目",
+    "conflict_existing_eps": "已有集数",
+    "conflict_missing_eps": "缺失集数",
+    "no_conflict_hint": "未发现同番剧同季的现有条目，将新建条目",
+    "action_new": "开始下载",
+    "action_complete": "补全缺失集",
+    "action_replace": "替换现有条目",
+    "replace_hint": "替换将删除原规则及被覆盖集数的旧种子和文件",
+    "cancel_job": "取消任务",
+    "action_failed": "操作失败",
+    "submitted": "磁链已提交解析，请留意右下角状态",
+    "invalid": "无效的磁力链接",
+    "started": "已开始下载"
   }
 }

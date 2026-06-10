@@ -1,7 +1,8 @@
 <script lang="ts" setup>
-import { CheckOne, Close, Copy, Down, ErrorPicture, Link, Right } from '@icon-park/vue-next';
+import { CheckOne, Close, Copy, Down, ErrorPicture, Link, Magnet, Right } from '@icon-park/vue-next';
 import { NDynamicTags, NSpin } from 'naive-ui';
 import type { BangumiRule } from '#/bangumi';
+import type { MagnetConflict } from '#/magnet';
 import type { RSS } from '#/rss';
 import { rssTemplate } from '#/rss';
 import { ruleTemplate } from '#/bangumi';
@@ -19,6 +20,9 @@ const parserTypes = ['tmdb', 'mikan', 'parser'] as const;
 
 // UI state
 const step = ref<'input' | 'confirm'>('input');
+// 定制：输入页签（RSS 订阅 / 磁力链接）
+const mode = ref<'rss' | 'magnet'>('rss');
+const magnetInput = ref('');
 const showAdvanced = ref(true);
 const copied = ref(false);
 const offsetLoading = ref(false);
@@ -28,7 +32,12 @@ const loading = reactive({
   analyze: false,
   collect: false,
   subscribe: false,
+  magnet: false,
 });
+
+// 定制：整季 RSS 收集的冲突状态（替换/补全选择）
+const collectConflict = ref<MagnetConflict | null>(null);
+const collectActing = ref(false);
 
 const { execute: addRssAggregate } = useApi(apiRSS.add, {
   showMessage: true,
@@ -118,19 +127,34 @@ watch(show, (val) => {
     // Reset state when closing
     rss.value = { ...rssTemplate };
     step.value = 'input';
+    mode.value = 'rss';
+    magnetInput.value = '';
     offsetReason.value = '';
+    collectConflict.value = null;
   } else if (val && rule.value.official_title !== '') {
     // If rule already has data, go to confirm step
     step.value = 'confirm';
   }
 });
 
+// 定制：RSS 框粘贴磁链时自动切到磁链页签
+watch(
+  () => rss.value.url,
+  (val) => {
+    if (val.startsWith('magnet:')) {
+      mode.value = 'magnet';
+      magnetInput.value = val;
+      rss.value.url = '';
+    }
+  }
+);
+
 // Methods
 function close() {
   show.value = false;
 }
 
-function addRss() {
+async function addRss() {
   if (rss.value.url === '') {
     message.error(t('notify.please_enter', [t('notify.rss_link')]));
     return;
@@ -140,6 +164,29 @@ function addRss() {
     addRssAggregate(rss.value);
   } else {
     analyzeRss(rss.value);
+  }
+}
+
+// 定制：磁链走解析任务流（右下角状态条）
+async function submitMagnet() {
+  const link = magnetInput.value.trim();
+  if (!link) {
+    message.error(t('notify.please_enter', [t('magnet.input_label')]));
+    return;
+  }
+  if (!link.startsWith('magnet:')) {
+    message.error(t('magnet.invalid'));
+    return;
+  }
+  loading.magnet = true;
+  try {
+    await useMagnetStore().submit(link);
+    message.success(t('magnet.submitted'));
+    show.value = false;
+  } catch {
+    message.error(t('magnet.invalid'));
+  } finally {
+    loading.magnet = false;
   }
 }
 
@@ -181,9 +228,39 @@ async function autoDetectOffset() {
   }
 }
 
-function collect() {
+async function collect() {
   if (!rule.value) return;
+  // 定制：收集前做同番同季冲突预检，命中则让用户选择替换/补全
+  loading.collect = true;
+  try {
+    const { conflict } = await apiMagnet.rssConflict(rule.value);
+    if (conflict) {
+      collectConflict.value = conflict;
+      return;
+    }
+  } catch {
+    // 预检失败时按原流程直接收集
+  } finally {
+    loading.collect = false;
+  }
   executeCollect(rule.value);
+}
+
+async function collectWithAction(action: 'complete' | 'replace') {
+  if (!rule.value) return;
+  collectActing.value = true;
+  try {
+    const res = await apiMagnet.rssCollect(rule.value, action);
+    message.success(res.msg_zh ?? res.msg_en ?? '');
+    getAll();
+    show.value = false;
+  } catch (e: unknown) {
+    const err = e as { response?: { data?: { msg_zh?: string } } };
+    message.error(err?.response?.data?.msg_zh ?? t('magnet.action_failed'));
+  } finally {
+    collectActing.value = false;
+    collectConflict.value = null;
+  }
 }
 
 function subscribe() {
@@ -205,9 +282,33 @@ function subscribe() {
             </button>
           </header>
 
-          <!-- Step 1: Input RSS -->
+          <!-- Step 1: Input RSS / Magnet -->
           <div v-if="step === 'input'" class="add-content">
-            <div class="form-section">
+            <!-- 定制：输入页签 -->
+            <div class="mode-tabs" role="tablist">
+              <button
+                class="mode-tab"
+                :class="{ 'mode-tab--active': mode === 'rss' }"
+                role="tab"
+                :aria-selected="mode === 'rss'"
+                @click="mode = 'rss'"
+              >
+                <Link theme="outline" size="14" />
+                {{ $t('magnet.mode_rss') }}
+              </button>
+              <button
+                class="mode-tab"
+                :class="{ 'mode-tab--active': mode === 'magnet' }"
+                role="tab"
+                :aria-selected="mode === 'magnet'"
+                @click="mode = 'magnet'"
+              >
+                <Magnet theme="outline" size="14" />
+                {{ $t('magnet.mode_magnet') }}
+              </button>
+            </div>
+
+            <div v-if="mode === 'rss'" class="form-section">
               <!-- RSS Link -->
               <div class="form-group">
                 <label class="form-label">{{ $t('topbar.add.rss_link') }}</label>
@@ -256,10 +357,40 @@ function subscribe() {
               </div>
             </div>
 
+            <!-- 定制：磁链输入区（面向整季/多文件合集磁链） -->
+            <div v-else class="form-section">
+              <div class="form-group">
+                <label class="form-label">{{ $t('magnet.input_label') }}</label>
+                <div class="input-wrapper">
+                  <Magnet theme="outline" size="16" class="input-icon" />
+                  <input
+                    v-model="magnetInput"
+                    type="text"
+                    class="form-input form-input--with-icon"
+                    :placeholder="$t('magnet.input_placeholder')"
+                    spellcheck="false"
+                  />
+                </div>
+              </div>
+            </div>
+
             <!-- Footer -->
             <footer class="add-footer">
-              <ab-button size="small" :loading="loading.analyze" @click="addRss">
+              <ab-button
+                v-if="mode === 'rss'"
+                size="small"
+                :loading="loading.analyze"
+                @click="addRss"
+              >
                 {{ $t('topbar.add.button') }}
+              </ab-button>
+              <ab-button
+                v-else
+                size="small"
+                :loading="loading.magnet"
+                @click="submitMagnet"
+              >
+                {{ $t('magnet.submit') }}
               </ab-button>
             </footer>
           </div>
@@ -334,6 +465,22 @@ function subscribe() {
                 </div>
               </div>
 
+              <!-- 定制：收集冲突提示 -->
+              <div v-if="collectConflict" class="rss-section">
+                <div class="info-row">
+                  <span class="info-label">{{ $t('magnet.conflict_existing') }}</span>
+                  <span class="info-value">
+                    {{ collectConflict.official_title }} S{{ collectConflict.season }}
+                    <template v-if="collectConflict.group_name">
+                      ({{ collectConflict.group_name }})
+                    </template>
+                    · {{ $t('magnet.conflict_existing_eps') }}:
+                    {{ collectConflict.existing_episodes.join(', ') || '-' }}
+                  </span>
+                </div>
+                <div class="offset-reason">{{ $t('magnet.replace_hint') }}</div>
+              </div>
+
               <!-- Advanced settings -->
               <div class="advanced-section">
                 <button class="advanced-toggle" @click="showAdvanced = !showAdvanced">
@@ -385,12 +532,30 @@ function subscribe() {
                 </ab-button>
               </div>
               <div class="footer-right">
-                <ab-button size="small" :loading="loading.collect" @click="collect">
-                  {{ $t('topbar.add.collect') }}
-                </ab-button>
-                <ab-button size="small" :loading="loading.subscribe" @click="subscribe">
-                  {{ $t('topbar.add.subscribe') }}
-                </ab-button>
+                <template v-if="collectConflict">
+                  <ab-button
+                    size="small"
+                    :loading="collectActing"
+                    @click="collectWithAction('complete')"
+                  >
+                    {{ $t('magnet.action_complete') }}
+                  </ab-button>
+                  <ab-button
+                    size="small"
+                    :loading="collectActing"
+                    @click="collectWithAction('replace')"
+                  >
+                    {{ $t('magnet.action_replace') }}
+                  </ab-button>
+                </template>
+                <template v-else>
+                  <ab-button size="small" :loading="loading.collect" @click="collect">
+                    {{ $t('topbar.add.collect') }}
+                  </ab-button>
+                  <ab-button size="small" :loading="loading.subscribe" @click="subscribe">
+                    {{ $t('topbar.add.subscribe') }}
+                  </ab-button>
+                </template>
               </div>
             </footer>
           </template>
@@ -467,6 +632,44 @@ function subscribe() {
   flex: 1;
   overflow-y: auto;
   padding: 20px;
+}
+
+// 定制：输入页签（RSS / 磁链）
+.mode-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--color-surface-hover);
+  border-radius: var(--radius-md);
+  margin-bottom: 16px;
+}
+
+.mode-tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  font-size: 13px;
+  font-family: inherit;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+
+  &:hover {
+    color: var(--color-text);
+  }
+
+  &--active {
+    background: var(--color-surface);
+    color: var(--color-primary);
+    box-shadow: var(--shadow-sm);
+  }
 }
 
 // Form Section (Step 1)

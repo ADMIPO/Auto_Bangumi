@@ -30,6 +30,9 @@ const { updateRule, enableRule, archiveRule, unarchiveRule, ruleManage } = useBa
       </div>
     </main>
 
+    <!-- 定制：磁链解析任务右下角状态条 -->
+    <ab-magnet-jobs />
+
     <ab-edit-rule
       v-model:show="editRule.show"
       v-model:rule="editRule.item"

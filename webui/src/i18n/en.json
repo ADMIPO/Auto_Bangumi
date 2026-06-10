@@ -467,5 +467,30 @@
     },
     "shutdown": "Shutdown",
     "start": "Start"
+  },
+  "magnet": {
+    "mode_rss": "RSS Feed",
+    "mode_magnet": "Magnet Link",
+    "input_label": "Magnet link",
+    "input_placeholder": "magnet:?xt=urn:btih:…",
+    "submit": "Parse & Add",
+    "parsing": "Parsing",
+    "parse_failed": "Parse failed",
+    "dialog_title": "Magnet Download Setup",
+    "episodes": "Episodes",
+    "spans_seasons_hint": "Episodes exceed this season; the pack may span seasons and will be treated as the current season",
+    "conflict_existing": "Existing entry",
+    "conflict_existing_eps": "Existing episodes",
+    "conflict_missing_eps": "Missing episodes",
+    "no_conflict_hint": "No existing entry for this season; a new entry will be created",
+    "action_new": "Start download",
+    "action_complete": "Fill missing episodes",
+    "action_replace": "Replace existing entry",
+    "replace_hint": "Replace deletes the old rule and torrents/files of covered episodes",
+    "cancel_job": "Cancel job",
+    "action_failed": "Action failed",
+    "submitted": "Magnet submitted, watch the bottom-right status",
+    "invalid": "Invalid magnet link",
+    "started": "Download started"
   }
 }
