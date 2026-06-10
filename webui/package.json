@@ -35,6 +35,8 @@
   "devDependencies": {
     "@antfu/eslint-config": "^0.38.6",
     "@icon-park/vue-next": "^1.4.2",
+    "@iconify-json/carbon": "^1.2.23",
+    "@iconify-json/simple-icons": "^1.2.86",
     "@intlify/unplugin-vue-i18n": "^0.11.0",
     "@storybook/addon-essentials": "^7.6.20",
     "@storybook/addon-interactions": "^7.6.20",

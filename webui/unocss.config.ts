@@ -15,7 +15,7 @@ export default defineConfig({
       baseFontSize: 4,
     }),
     presetAttributify(),
-    presetIcons({ cdn: 'https://esm.sh/' }),
+    presetIcons(),
   ],
   preflights: [
     {
