@@ -23,11 +23,15 @@ class SeasonCollector(DownloadClient):
                 logger.info(
                     f"Collections of {bangumi.official_title} Season {bangumi.season} completed."
                 )
+                bangumi.eps_collect = True
+                # 新收集的番剧没有数据库 id，update 必然失败，此时插入新条目，
+                # 否则合集不会写入 bangumi 表、首页无法显示
+                if bangumi.id is None or not engine.bangumi.update(bangumi):
+                    engine.bangumi.add(bangumi)
                 for torrent in torrents:
                     torrent.downloaded = True
-                bangumi.eps_collect = True
-                if engine.bangumi.update(bangumi):
-                    engine.bangumi.add(bangumi)
+                    if bangumi.id:
+                        torrent.bangumi_id = bangumi.id
                 engine.torrent.add_all(torrents)
                 return ResponseModel(
                     status=True,
