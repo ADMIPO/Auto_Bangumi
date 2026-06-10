@@ -211,6 +211,26 @@ class TestAuthSuccessFailure:
 
         assert result is True
 
+    async def test_auth_returns_true_on_204_no_content(self):
+        """qB 5.2+ returns 204 (No Content) with empty body on successful login."""
+        qb = QbDownloader(host="localhost:8080", username="admin", password="pass", ssl=False)
+
+        mock_client = AsyncMock()
+        mock_resp = MagicMock()
+        mock_resp.status_code = 204
+        mock_resp.text = ""
+        mock_client.post = AsyncMock(return_value=mock_resp)
+
+        with patch(
+            "module.downloader.client.qb_downloader.httpx.AsyncClient",
+            return_value=mock_client,
+        ):
+            result = await qb.auth()
+
+        assert result is True
+        # Success must be immediate - no retry loop on 204.
+        assert mock_client.post.call_count == 1
+
     async def test_auth_returns_false_on_403(self):
         """Returns False and stops retrying immediately on 403 Forbidden."""
         qb = QbDownloader(host="localhost:8080", username="admin", password="pass", ssl=False)

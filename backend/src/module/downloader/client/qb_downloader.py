@@ -37,7 +37,11 @@ class QbDownloader:
                     self._url("auth/login"),
                     data={"username": self.username, "password": self.password},
                 )
-                if resp.status_code == 200 and resp.text == "Ok.":
+                # qB 5.2+ returns 204 (No Content) on successful login; older
+                # versions return 200 with body "Ok.". Accept both.
+                if resp.status_code == 204 or (
+                    resp.status_code == 200 and resp.text == "Ok."
+                ):
                     return True
                 elif resp.status_code == 403:
                     logger.error("Login refused by qBittorrent Server")
@@ -174,7 +178,9 @@ class QbDownloader:
                     data=data,
                     files=files if files else None,
                 )
-                return resp.text == "Ok."
+                # qB 5.2+ may answer 204 (No Content); legacy versions reply
+                # 200 with body "Ok.". Failure is 200 with body "Fails.".
+                return resp.status_code == 204 or resp.text == "Ok."
             except (httpx.ReadError, httpx.ConnectError, httpx.RequestError) as e:
                 if attempt < max_retries - 1:
                     logger.warning(
@@ -242,7 +248,8 @@ class QbDownloader:
                             break
                         # Final attempt failed
                         logger.debug(
-                            "[Downloader] Rename API returned 200 but file unchanged: %s", old_path
+                            "[Downloader] Rename API returned 200 but file unchanged: %s",
+                            old_path,
                         )
                         return False
                 # new_path found or old_path not found
