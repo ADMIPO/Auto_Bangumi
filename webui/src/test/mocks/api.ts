@@ -52,6 +52,7 @@ export const mockBangumiAPI: BangumiAPI = {
   weekday_locked: false,
   needs_review: false,
   needs_review_reason: null,
+  suggested_action: null,
 };
 
 export const mockBangumiRule: BangumiRule = {

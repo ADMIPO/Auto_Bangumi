@@ -220,6 +220,17 @@ export const apiBangumi = {
   },
 
   /**
+   * 季度拆分：把连续编号跨季条目的溢出集迁移到新的续季条目
+   * @param bangumiId - bangumi 的 id
+   */
+  async splitSeason(bangumiId: number) {
+    const { data } = await axios.post<ApiSuccess>(
+      `api/v1/bangumi/split/${bangumiId}`
+    );
+    return data;
+  },
+
+  /**
    * 手动设置番剧的放送星期
    * @param bangumiId - bangumi 的 id
    * @param weekday - 0-6 for Mon-Sun, null to reset

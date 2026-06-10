@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 TABLE_MODELS: list[type[SQLModel]] = [Bangumi, RSSItem, Torrent, User, Passkey]
 
 # Increment this when adding new migrations to MIGRATIONS list.
-CURRENT_SCHEMA_VERSION = 9
+CURRENT_SCHEMA_VERSION = 10
 
 # Each migration is a tuple of (version, description, list of SQL statements).
 # Migrations are applied in order. A migration at index i brings the schema
@@ -108,6 +108,18 @@ MIGRATIONS = [
         "add weekday_locked column to bangumi",
         [
             "ALTER TABLE bangumi ADD COLUMN weekday_locked BOOLEAN DEFAULT 0",
+        ],
+    ),
+    (
+        10,
+        "add suggested_action column for offset review (offset vs split)",
+        [
+            "ALTER TABLE bangumi ADD COLUMN suggested_action TEXT DEFAULT NULL",
+            # 旧版扫描器标记的条目不带 action，清除后让下一轮扫描
+            # （启动 60s 后）以新逻辑重新判定 offset/split
+            "UPDATE bangumi SET needs_review = 0, needs_review_reason = NULL, "
+            "suggested_season_offset = NULL, suggested_episode_offset = NULL "
+            "WHERE needs_review = 1 AND suggested_episode_offset IS NOT NULL",
         ],
     ),
 ]

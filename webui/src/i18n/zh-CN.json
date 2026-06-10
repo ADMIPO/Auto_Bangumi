@@ -406,7 +406,10 @@
     "dismiss": "忽略",
     "suggestion_applied": "偏移量建议已应用",
     "no_mismatch": "未检测到季度/集数不匹配",
-    "review_dismissed": "检查提醒已忽略"
+    "review_dismissed": "检查提醒已忽略",
+    "split_btn": "拆分新季",
+    "split_success": "季度拆分完成",
+    "split_failed": "季度拆分失败"
   },
   "search": {
     "subscribe": "订阅",

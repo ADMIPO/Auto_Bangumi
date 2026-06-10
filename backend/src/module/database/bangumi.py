@@ -662,6 +662,7 @@ class BangumiDatabase:
         reason: str,
         suggested_season_offset: int | None = None,
         suggested_episode_offset: int | None = None,
+        suggested_action: str | None = None,
     ) -> bool:
         """Mark a bangumi as needing review with suggested offsets.
 
@@ -670,6 +671,7 @@ class BangumiDatabase:
             reason: Human-readable reason for the review
             suggested_season_offset: Suggested season offset value
             suggested_episode_offset: Suggested episode offset value
+            suggested_action: 定制——建议处置方式（offset / split）
         """
         bangumi = self.session.get(Bangumi, _id)
         if not bangumi:
@@ -678,6 +680,7 @@ class BangumiDatabase:
         bangumi.needs_review_reason = reason
         bangumi.suggested_season_offset = suggested_season_offset
         bangumi.suggested_episode_offset = suggested_episode_offset
+        bangumi.suggested_action = suggested_action
         self.session.add(bangumi)
         self.session.commit()
         _invalidate_bangumi_cache()
@@ -700,6 +703,7 @@ class BangumiDatabase:
         bangumi.needs_review_reason = None
         bangumi.suggested_season_offset = None
         bangumi.suggested_episode_offset = None
+        bangumi.suggested_action = None
         self.session.add(bangumi)
         self.session.commit()
         _invalidate_bangumi_cache()

@@ -334,6 +334,22 @@ async def dismiss_review(bangumi_id: int):
         )
 
 
+@router.post(
+    path="/split/{bangumi_id}",
+    response_model=APIResponse,
+    dependencies=[Depends(get_current_user)],
+)
+async def split_season(bangumi_id: int):
+    """定制：季度拆分——把连续编号跨季条目的溢出集迁移到新的续季条目。"""
+    from module.manager.season_split import split_bangumi
+
+    ok, msg_zh, msg_en = await split_bangumi(bangumi_id)
+    return JSONResponse(
+        status_code=200 if ok else 406,
+        content={"status": ok, "msg_en": msg_en, "msg_zh": msg_zh},
+    )
+
+
 @router.get(
     path="/needs-review",
     response_model=list[Bangumi],

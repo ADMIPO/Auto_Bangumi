@@ -27,6 +27,7 @@ export interface BangumiRule {
   weekday_locked: boolean;
   needs_review: boolean;
   needs_review_reason: string | null;
+  suggested_action: 'offset' | 'split' | null;
 }
 
 export interface BangumiAPI extends Omit<BangumiRule, 'filter' | 'rss_link'> {
@@ -67,6 +68,7 @@ export const ruleTemplate: BangumiRule = {
   weekday_locked: false,
   needs_review: false,
   needs_review_reason: null,
+  suggested_action: null,
 };
 
 /** Legacy offset suggestion (for backward compatibility) */

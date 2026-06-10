@@ -406,7 +406,10 @@
     "dismiss": "Dismiss",
     "suggestion_applied": "Offset suggestion applied",
     "no_mismatch": "No season/episode mismatch detected",
-    "review_dismissed": "Review reminder dismissed"
+    "review_dismissed": "Review reminder dismissed",
+    "split_btn": "Split Season",
+    "split_success": "Season split completed",
+    "split_failed": "Failed to split season"
   },
   "search": {
     "subscribe": "Subscribe",

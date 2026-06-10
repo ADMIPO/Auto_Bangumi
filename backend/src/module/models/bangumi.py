@@ -49,6 +49,9 @@ class Bangumi(SQLModel, table=True):
     suggested_episode_offset: Optional[int] = Field(
         default=None, alias="suggested_episode_offset", title="建议集数偏移"
     )
+    suggested_action: Optional[str] = Field(
+        default=None, alias="suggested_action", title="建议处置方式"
+    )  # offset: 条目级偏移可直接应用；split: 需拆分出续季新条目
     title_aliases: Optional[str] = Field(
         default=None, alias="title_aliases", title="标题别名"
     )  # JSON list: ["alt_title_1", "alt_title_2"]

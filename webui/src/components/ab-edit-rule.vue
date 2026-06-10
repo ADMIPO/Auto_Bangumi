@@ -38,6 +38,7 @@ const copied = ref(false);
 const offsetLoading = ref(false);
 const offsetReason = ref('');
 const dismissingReview = ref(false);
+const splittingSeason = ref(false);
 
 // Delete file dialog state
 const deleteFileDialog = reactive<{
@@ -132,6 +133,28 @@ async function autoDetectOffset() {
     message.error('Failed to detect offset');
   } finally {
     offsetLoading.value = false;
+  }
+}
+
+// 季度拆分：条目内已有本季集数时，把溢出集迁移到新的续季条目
+async function splitSeason() {
+  if (!localRule.value.id) return;
+  splittingSeason.value = true;
+  try {
+    const res = await apiBangumi.splitSeason(localRule.value.id);
+    message.success(res.msg_zh || t('offset.split_success'));
+    localRule.value.needs_review = false;
+    localRule.value.needs_review_reason = null;
+    localRule.value.suggested_action = null;
+    Object.assign(rule.value, localRule.value);
+    // 新条目已产生，刷新列表
+    useBangumiStore().getAll();
+    close();
+  } catch (e: any) {
+    console.error('Failed to split season:', e);
+    message.error(e?.response?.data?.msg_zh || t('offset.split_failed'));
+  } finally {
+    splittingSeason.value = false;
   }
 }
 
@@ -230,7 +253,18 @@ function emitUnarchive() {
               </div>
             </div>
             <div class="review-warning-actions">
+              <!-- 拆分场景：条目级偏移会破坏旧集，改为提供拆分按钮 -->
               <button
+                v-if="localRule.suggested_action === 'split'"
+                class="detect-btn"
+                :disabled="splittingSeason"
+                @click="splitSeason"
+              >
+                <NSpin v-if="splittingSeason" :size="12" />
+                <span v-else>{{ $t('offset.split_btn') }}</span>
+              </button>
+              <button
+                v-else
                 class="detect-btn"
                 :disabled="offsetLoading"
                 @click="autoDetectOffset"
