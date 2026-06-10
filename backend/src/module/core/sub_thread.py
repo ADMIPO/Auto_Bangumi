@@ -4,6 +4,7 @@ import logging
 from module.conf import settings
 from module.downloader import DownloadClient
 from module.manager import Renamer, TorrentManager, eps_complete
+from module.manager.catchup import catch_up_and_stall_check
 from module.notification import NotificationManager
 from module.rss import RSSAnalyser, RSSEngine
 
@@ -36,6 +37,8 @@ class RSSThread(ProgramStatus):
                         await engine.refresh_rss(client)
                 if settings.bangumi_manage.eps_complete:
                     await eps_complete()
+                # 定制功能：向后补全 + 弃坑检测（内部自行节流）
+                await catch_up_and_stall_check()
             except Exception as e:
                 logger.error(f"[RSSThread] Error during RSS loop: {e}")
             try:
