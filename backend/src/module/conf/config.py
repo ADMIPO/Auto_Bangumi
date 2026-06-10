@@ -19,6 +19,13 @@ except ImportError:
     logger.info("Can't find version info, use DEV_VERSION instead")
     VERSION = "DEV_VERSION"
 
+# 定制: BASE_VERSION 为上游基线 SemVer(由 Dockerfile 从 pyproject 注入),
+# 当 VERSION 是定制非 SemVer 字符串(如 "custom")时, 版本迁移检查回落到它。
+try:
+    from module.__version__ import BASE_VERSION
+except ImportError:
+    BASE_VERSION = VERSION
+
 CONFIG_PATH = (
     CONFIG_ROOT / "config_dev.json"
     if VERSION == "DEV_VERSION"
