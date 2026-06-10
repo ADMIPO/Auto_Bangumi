@@ -5,6 +5,7 @@ from module.conf import settings
 from module.models import Bangumi, ResponseModel, RSSItem, Torrent
 from module.network import RequestContent
 from module.parser import TitleParser
+from module.parser.analyser.season_rollover import apply_season_rollover
 
 from .engine import RSSEngine
 
@@ -52,6 +53,8 @@ class RSSAnalyser(TitleParser):
             bangumi = self.raw_parser(raw=torrent.name)
             if bangumi and bangumi.title_raw not in seen_titles:
                 await self.official_title_parser(bangumi=bangumi, rss=rss, torrent=torrent)
+                # 定制：连续编号越界时按 TMDB 集数表翻转季度
+                await apply_season_rollover(bangumi, torrent.name)
                 if not full_parse:
                     return [bangumi]
                 seen_titles.add(bangumi.title_raw)
@@ -63,6 +66,8 @@ class RSSAnalyser(TitleParser):
         bangumi = self.raw_parser(raw=torrent.name)
         if bangumi:
             await self.official_title_parser(bangumi=bangumi, rss=rss, torrent=torrent)
+            # 定制：连续编号越界时按 TMDB 集数表翻转季度
+            await apply_season_rollover(bangumi, torrent.name)
             bangumi.rss_link = rss.url
             return bangumi
 
