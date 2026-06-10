@@ -17,12 +17,16 @@ class OffsetSuggestion:
     episode_offset: int | None  # None means no episode offset needed
     reason: str
     confidence: Literal["high", "medium", "low"]
+    # 定制：建议的处置方式。offset = 条目级偏移可直接应用；
+    # split = 条目内已有本季范围内的集数，整体偏移会破坏旧集，应拆分出续季新条目
+    action: Literal["offset", "split"] = "offset"
 
 
 def detect_offset_mismatch(
     parsed_season: int,
     parsed_episode: int,
     tmdb_info: TMDBInfo,
+    min_seen_episode: int | None = None,
 ) -> OffsetSuggestion | None:
     """Detect if there's a mismatch between parsed season/episode and TMDB data.
 
@@ -33,6 +37,9 @@ def detect_offset_mismatch(
         parsed_season: Season number parsed from RSS/torrent name
         parsed_episode: Episode number parsed from RSS/torrent name
         tmdb_info: TMDB information for the anime
+        min_seen_episode: 定制——条目内已见的最小集数（来自 torrent 表）。
+            用于区分「整个条目都是溢出编号」（可整体偏移）与「条目内已有
+            本季范围内的集数」（需拆分），None 时不做拆分判定
 
     Returns:
         OffsetSuggestion if a mismatch is detected, None otherwise
@@ -106,6 +113,53 @@ def detect_offset_mismatch(
         adjusted_episode = parsed_episode + (suggested_episode_offset or 0)
 
         if season_ep_count > 0 and adjusted_episode > season_ep_count:
+            # 定制：集数越界且存在后续季时，按连续编号翻转，给出具体偏移建议
+            # （仅在前面未给出虚拟季建议的简单场景下尝试）
+            if suggested_season_offset == 0 and suggested_episode_offset is None:
+                from module.parser.analyser.season_rollover import compute_rollover
+
+                rollover = compute_rollover(target_season, adjusted_episode, tmdb_info)
+                if rollover is not None:
+                    ro_season, ro_ep_offset = rollover
+                    suggested_season_offset = ro_season - parsed_season
+                    suggested_episode_offset = ro_ep_offset
+                    if tmdb_info.series_status == "Returning Series":
+                        confidence = "medium"
+                    # 定制：条目内已有本季范围内的集数（如 S1E1-13 + 溢出的
+                    # E14-15）时，条目级偏移会把旧集也搬进新季，必须改为
+                    # 拆分出续季新条目；只有整个条目都是溢出编号才可整体偏移
+                    boundary = -ro_ep_offset
+                    if (
+                        min_seen_episode is not None
+                        and min_seen_episode <= season_ep_count
+                    ):
+                        reasons.append(
+                            f"S{target_season}只有{season_ep_count}集，"
+                            f"第{adjusted_episode}集按连续编号应属S{ro_season}；"
+                            f"该条目已含S{target_season}范围内的集数"
+                            f"（最早第{min_seen_episode}集），"
+                            f"建议拆分出S{ro_season}新条目"
+                            f"（第{boundary + 1}集起，集数偏移{ro_ep_offset}）"
+                        )
+                        return OffsetSuggestion(
+                            season_offset=suggested_season_offset,
+                            episode_offset=suggested_episode_offset,
+                            reason="; ".join(reasons),
+                            confidence=confidence,
+                            action="split",
+                        )
+                    reasons.append(
+                        f"S{target_season}只有{season_ep_count}集，"
+                        f"第{adjusted_episode}集按连续编号应属S{ro_season}"
+                        f"（建议季度偏移+{suggested_season_offset}、"
+                        f"集数偏移{ro_ep_offset}）"
+                    )
+                    return OffsetSuggestion(
+                        season_offset=suggested_season_offset,
+                        episode_offset=suggested_episode_offset,
+                        reason="; ".join(reasons),
+                        confidence=confidence,
+                    )
             # Episode exceeds the count for this season
             if tmdb_info.series_status == "Returning Series":
                 confidence = "medium"

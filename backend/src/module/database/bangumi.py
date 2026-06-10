@@ -111,7 +111,9 @@ class BangumiDatabase:
                 continue
 
             is_semantic_match = (
-                candidate.dpi == data.dpi
+                # 定制：季度不同的是续作新条目，不得合并（如 S2 被吸进 S1）
+                candidate.season == data.season
+                and candidate.dpi == data.dpi
                 and candidate.subtitle == data.subtitle
                 and candidate.source == data.source
                 and _groups_are_similar(candidate.group_name, data.group_name)
@@ -183,6 +185,8 @@ class BangumiDatabase:
             and_(
                 Bangumi.title_raw == data.title_raw,
                 Bangumi.group_name == data.group_name,
+                # 定制：同名同组但季度不同（季度翻转后的续作）视为不同条目
+                Bangumi.season == data.season,
             )
         )
         result = self.session.execute(statement)
@@ -471,8 +475,40 @@ class BangumiDatabase:
         if not match_datas:
             return None
 
+        # 定制：解析种子集数，用于同名多季条目（季度拆分后）的集数范围路由。
+        # raw_parser 优先；不识别 v2 等变体时回退 torrent_parser 的规则
+        parsed_episode: Optional[int] = None
+        try:
+            from module.parser.analyser.raw_parser import raw_parser
+
+            parsed = raw_parser(torrent_name)
+            if parsed and parsed.episode:
+                parsed_episode = int(parsed.episode)
+        except Exception:
+            parsed_episode = None
+        if parsed_episode is None:
+            try:
+                from module.parser.analyser.torrent_parser import torrent_parser
+
+                parsed_file = torrent_parser(torrent_name)
+                if parsed_file is not None and parsed_file.episode:
+                    parsed_episode = int(parsed_file.episode)
+            except Exception:
+                parsed_episode = None
+
+        def candidate_key(bangumi: Bangumi, pattern_len: int) -> tuple:
+            # 定制：候选排序键 (匹配长度, 集数是否落在条目范围, 季度, id)。
+            # 续季条目带负集数偏移（如拆分出的 S2 为 -13），偏移后集数 < 1
+            # 说明该集属于更早的季（如 E5 不应挂到 S2），判为不匹配；
+            # 这样补发的旧季种子回旧条目，新集走更高季度的续季条目
+            fits = 1
+            offset = bangumi.episode_offset or 0
+            if parsed_episode is not None and offset < 0:
+                fits = 1 if parsed_episode + offset >= 1 else 0
+            return (pattern_len, fits, bangumi.season, bangumi.id or 0)
+
         best_match: Optional[Bangumi] = None
-        best_match_len = 0
+        best_key: Optional[tuple] = None
 
         for bangumi in match_datas:
             if bangumi.deleted:
@@ -482,10 +518,10 @@ class BangumiDatabase:
             patterns = self.get_all_title_patterns(bangumi)
             for pattern in patterns:
                 if pattern in torrent_name:
-                    # Prefer longer matches (more specific)
-                    if len(pattern) > best_match_len:
+                    key = candidate_key(bangumi, len(pattern))
+                    if best_key is None or key > best_key:
                         best_match = bangumi
-                        best_match_len = len(pattern)
+                        best_key = key
 
         return best_match
 

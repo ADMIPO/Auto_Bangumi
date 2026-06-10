@@ -6,9 +6,39 @@ from module.conf import settings
 from module.database import Database
 from module.models import Bangumi
 from module.parser.analyser.offset_detector import detect_offset_mismatch
+from module.parser.analyser.raw_parser import raw_parser
 from module.parser.analyser.tmdb_parser import tmdb_parser
 
 logger = logging.getLogger(__name__)
+
+
+def _seen_episode_range(bangumi: Bangumi) -> tuple[int | None, int]:
+    """定制：从 torrent 表解析该番剧已见的集数范围 (最小, 最大)。
+
+    最大集数供越界检测使用；最小集数用于区分「整体溢出可偏移」与
+    「条目内已有本季集数需拆分」。一集都解析不出时返回 (None, 1)。
+    """
+    episodes: list[int] = []
+    try:
+        with Database() as db:
+            torrents = [
+                t for t in db.torrent.search_all() if t.bangumi_id == bangumi.id
+            ]
+        for torrent in torrents:
+            try:
+                episode = raw_parser(torrent.name)
+            except Exception:
+                continue
+            if episode and episode.episode:
+                episodes.append(int(episode.episode))
+    except Exception as e:
+        logger.debug(
+            f"[OffsetScanner] Failed to resolve episode range for "
+            f"{bangumi.official_title}: {e}"
+        )
+    if not episodes:
+        return None, 1
+    return min(episodes), max(episodes)
 
 
 class OffsetScanner:
@@ -77,15 +107,17 @@ class OffsetScanner:
             )
             return False
 
-        # Get latest episode for this bangumi (use season as proxy since we don't track episodes)
-        # For now, we'll check based on the bangumi's season
-        parsed_episode = 1  # Default to episode 1 for season-based detection
+        # 定制：使用 torrent 表中已见的最大集数，而非硬编码 1，
+        # 否则"连续编号越过本季集数"的信号永远到不了检测器；
+        # 最小集数用于判断条目是否需要拆分（而非整体偏移）
+        min_episode, parsed_episode = _seen_episode_range(bangumi)
 
         # Detect mismatch
         suggestion = detect_offset_mismatch(
             parsed_season=bangumi.season,
             parsed_episode=parsed_episode,
             tmdb_info=tmdb_info,
+            min_seen_episode=min_episode,
         )
 
         if suggestion and suggestion.confidence in ("high", "medium"):
@@ -95,6 +127,7 @@ class OffsetScanner:
                     suggestion.reason,
                     suggested_season_offset=suggestion.season_offset,
                     suggested_episode_offset=suggestion.episode_offset,
+                    suggested_action=suggestion.action,
                 )
             logger.info(
                 f"[OffsetScanner] Flagged {bangumi.official_title} for review: {suggestion.reason} "
