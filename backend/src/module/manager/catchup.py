@@ -151,15 +151,21 @@ async def _catch_up(engine: RSSEngine, state: dict, now: float) -> None:
                 pattern = engine._get_filter_pattern(bangumi.filter)
                 torrents = [t for t in torrents if not pattern.search(t.name)]
             new_torrents = engine.torrent.check_new(torrents)
-            if new_torrents and await client.add_torrent(new_torrents, bangumi):
+            if new_torrents:
+                # 登记信息（name/url/homepage）来自搜索 feed，与 .torrent 抓取无关，
+                # 故无条件入库——与 refresh_rss 一致：add_torrent 的返回值只决定日志，
+                # 不影响记账。qB 按 hash 判定重复时返回 False，但内容确已在下，仍应记录，
+                # 否则该 URL 永远不进种子表，下轮又被 check_new 当成新种子反复空跑。
+                added = await client.add_torrent(new_torrents, bangumi)
                 for torrent in new_torrents:
                     torrent.downloaded = True
                     torrent.bangumi_id = bangumi.id
                 engine.torrent.add_all(new_torrents)
                 logger.info(
-                    "[Catchup] Recovered %s missed torrent(s) for %s",
+                    "[Catchup] Recorded %s missed torrent(s) for %s (qB accepted: %s)",
                     len(new_torrents),
                     bangumi.official_title,
+                    added,
                 )
             await asyncio.sleep(SEARCH_COOLDOWN_SECONDS)
 
